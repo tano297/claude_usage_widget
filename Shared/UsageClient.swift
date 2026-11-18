@@ -60,7 +60,17 @@ public enum UsageParser {
                              email: String? = nil,
                              now: Date,
                              fetchedAt: Date) throws -> UsageSnapshot {
-        let messages = try JSONDecoder().decode([RawUsageMessage].self, from: data)
+        // With verbose output (`--verbose`, or `"viewMode": "verbose"` in Claude Code's settings)
+        // `-p --output-format json` prints every message as a JSON array; without it, only the
+        // result object. Accept both, so a settings change cannot stop the menu bar (seen
+        // 2026-11-18 on Claude Code 2.1.327 when `viewMode` was removed).
+        let decoder = JSONDecoder()
+        let messages: [RawUsageMessage]
+        if let list = try? decoder.decode([RawUsageMessage].self, from: data) {
+            messages = list
+        } else {
+            messages = [try decoder.decode(RawUsageMessage.self, from: data)]
+        }
         guard let message = messages.first(where: { $0.type == "result" }) else {
             throw UsageParseError.missingResult
         }

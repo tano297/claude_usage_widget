@@ -144,6 +144,20 @@ let boundary = try! parse("year_boundary", at: decemberNow)
 eq(boundary.session?.resetsAt.map { denver.component(.year, from: $0) }, 2027,
    "January reset rolls into next year")
 
+print("single result object (no verbose output):")
+let single = try! parse("single_result")
+check(single.session == nil, "no session line, no session bar")
+eq(single.weeklyAll?.percent, 72, "weekly 72% from a single result object")
+eq(single.weeklyScoped?.first?.name, "Fable", "scoped name from a single result object")
+eq(single.weeklyScoped?.first?.bar.percent, 51, "Fable 51% from a single result object")
+let singleSystem = Data(#"{"type":"system","subtype":"init"}"#.utf8)
+do {
+    _ = try UsageParser.parse(singleSystem, planLabel: "Max", now: now, fetchedAt: now)
+    check(false, "a single non-result object is rejected")
+} catch {
+    eq(error as? UsageParseError, .missingResult, "single non-result object failure kind")
+}
+
 print("malformed envelopes and zero-bar result:")
 expectParseFailure("not_json")
 expectParseFailure("no_result", expected: .missingResult)

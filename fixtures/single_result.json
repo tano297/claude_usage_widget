@@ -1,0 +1,10 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 1650,
+  "num_turns": 1,
+  "session_id": "fixture-session",
+  "local_command": true,
+  "result": "You are currently using your subscription to power your Claude Code usage\n\nCurrent week (all models): 72% used · resets Nov 19 at 8pm (America/Denver)\nCurrent week (Fable): 51% used · resets Nov 19 at 7:59pm (America/Denver)\n\nWhat's contributing to your usage?\nApproximate · sessions on this machine\nfixture-project: 40%"
+}
