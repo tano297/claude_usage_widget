@@ -146,6 +146,9 @@ eq(oneLine("Current session: 30% used · resets 11am (America/Denver)")?.session
 // 2026-11-01: Denver's 1:30am happens twice (07:30Z MDT, 08:30Z MST). At 07:45Z the next one is 08:30Z.
 eq(oneLine("Current session: 30% used · resets 1:30am (America/Denver)", at: parseISODate("2026-11-01T07:45:00Z")!)?
        .session?.resetsAt, parseISODate("2026-11-01T08:30:00Z")!, "the repeated hour when clocks go back")
+// 2026-03-08: Denver skips 2:00-2:59am. At 08:45Z (1:45am MST) the next real 2:30am is the next day, 08:30Z (MDT).
+eq(oneLine("Current session: 30% used · resets 2:30am (America/Denver)", at: parseISODate("2026-03-08T08:45:00Z")!)?
+       .session?.resetsAt, parseISODate("2026-03-09T08:30:00Z")!, "a wall time the clocks skip: its next real day")
 // The round 1 pattern found no bar here (a " ·" it could not cross after ASCII parts); one pass keeps it.
 eq(oneLine("Current week (all models): 5% used" + String(repeating: " - x", count: 12) + " ·")?.weeklyAll?.percent, 5,
    "ASCII parts then a lone \"·\" keep the bar")
