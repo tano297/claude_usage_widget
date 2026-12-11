@@ -124,7 +124,26 @@ eq(multiple.weeklyScoped?.first { $0.name == "Opus" }?.bar.percent, 100, "Opus 1
 print("extra parts before the reset (\"· day 1 of 7\", seen 2026-12-11):")
 let dayOfWeek = try! parse("day_of_week")
 eq(dayOfWeek.weeklyAll?.percent, 13, "all-models week kept when a \"· day N of 7\" part comes before the reset")
-check(dayOfWeek.weeklyAll?.resetsAt != nil, "its reset still parses")
+eq(dayOfWeek.weeklyAll?.resetsAt.map { denver.dateComponents([.month, .day, .hour, .minute], from: $0) },
+   DateComponents(month: 8, day: 10, hour: 7, minute: 0), "comma form \"Aug 10, 7am\" reset parses (Denver)")
+eq(dayOfWeek.weeklyScoped?.first?.bar.resetsAt, dayOfWeek.weeklyAll?.resetsAt, "Fable reset parses the same")
+func oneLine(_ text: String) -> UsageSnapshot? {
+    let json = try! JSONSerialization.data(withJSONObject: [["type": "result", "subtype": "success",
+                                                             "is_error": false, "result": text]])
+    return try? UsageParser.parse(json, planLabel: "Max", now: now, fetchedAt: now)
+}
+let ascii = oneLine("Current week (all models): 5% used - day 3 of 7 - resets Aug 10 at 9:00am (America/Denver)")
+eq(ascii?.weeklyAll?.percent, 5, "ASCII \" - \" parts before the reset")
+eq(ascii?.weeklyAll?.resetsAt.map { denver.component(.hour, from: $0) }, 9, "ASCII form reset hour")
+let noReset = oneLine("Current week (all models): 5% used · day 3 of 7")
+check(noReset?.weeklyAll?.percent == 5 && noReset?.weeklyAll?.resetsAt == nil, "extra part with no reset keeps the bar")
+let timeAlone = oneLine("Current session: 30% used · resets 8pm (America/Denver)")
+check(timeAlone?.session?.resetsAt.map { $0 > now && $0.timeIntervalSince(now) <= 24 * 3600
+          && denver.component(.hour, from: $0) == 20 } == true, "a time alone is its next occurrence")
+let long = oneLine("Current week (all models): 5% used" + String(repeating: " - x", count: 4000) + " -")
+eq(long?.weeklyAll?.percent, 5, "a long odd line parses (one pass)")
+check(long?.weeklyAll?.resetsAt == nil, "and has no reset")
+check(oneLine("Current week (all models): 5% usedx") == nil, "text glued to \"used\" is not a bar")
 eq(dayOfWeek.weeklyScoped?.count, 1, "the Fable week is still a scoped line")
 eq(dayOfWeek.weeklyScoped?.first?.name, "Fable", "scoped name is Fable, not the all-models line")
 eq(dayOfWeek.weeklyScoped?.first?.bar.percent, 7, "Fable 7%")
