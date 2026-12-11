@@ -82,7 +82,7 @@ PROSE="$(jq -er '
 }
 
 LINES="$(grep -E \
-  '^Current session: [0-9]+% used( (·|-) .+)?$|^Current week \(all models\): [0-9]+% used( (·|-) .+)?$|^Current week \(.+\): [0-9]+% used( (·|-) .+)?$' \
+  '^Current session: [0-9]+% used( (·|-) .*)?$|^Current week \(all models\): [0-9]+% used( (·|-) .*)?$|^Current week \(.+\): [0-9]+% used( (·|-) .*)?$' \
   <<<"$PROSE" || true)"
 [ -n "$LINES" ] || {
   echo "error: Claude returned no recognized usage bars." >&2
