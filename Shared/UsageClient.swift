@@ -162,9 +162,13 @@ public enum UsageParser {
             let hour = hour12 % 12 + (match[2].lowercased() == "p" ? 12 : 0)
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone
-            guard var result = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now) else { return nil }
-            if result <= now, let next = calendar.date(byAdding: .day, value: 1, to: result) { result = next }
-            return result
+            // The next instant after `now` with that wall time in the zone. On the night the clocks go back the
+            // hour repeats, so take the earlier of the two candidates still ahead (review of #16).
+            let wanted = DateComponents(hour: hour, minute: minute, second: 0)
+            return [Calendar.RepeatedTimePolicy.first, .last].compactMap {
+                calendar.nextDate(after: now, matching: wanted, matchingPolicy: .nextTime,
+                                  repeatedTimePolicy: $0, direction: .forward)
+            }.filter { $0 > now }.min()
         }
         let atForm = value.replacingOccurrences(of: #"^([A-Za-z]{3} [0-9]{1,2}), "#, with: "$1 at ",
                                                 options: .regularExpression)
