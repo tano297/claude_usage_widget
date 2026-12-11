@@ -163,10 +163,11 @@ public enum UsageParser {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone
             // The next instant after `now` with that wall time in the zone. On the night the clocks go back the
-            // hour repeats, so take the earlier of the two candidates still ahead (review of #16).
+            // hour repeats, so take the earlier of the two candidates still ahead; on the night they go forward a
+            // wall time that does not exist is skipped to its next real day (.strict), never moved to 3am.
             let wanted = DateComponents(hour: hour, minute: minute, second: 0)
             return [Calendar.RepeatedTimePolicy.first, .last].compactMap {
-                calendar.nextDate(after: now, matching: wanted, matchingPolicy: .nextTime,
+                calendar.nextDate(after: now, matching: wanted, matchingPolicy: .strict,
                                   repeatedTimePolicy: $0, direction: .forward)
             }.filter { $0 > now }.min()
         }
