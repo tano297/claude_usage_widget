@@ -82,27 +82,28 @@ public enum UsageParser {
         var weeklyAll: LimitBar?
         var weeklyScoped: [ScopedLimit] = []
 
+        // "N% used", then any " · …" parts (seen 2026-12-11: "· day 1 of 7" on the all-models week). The reset
+        // is the text after the first " · resets " (or " - resets "). The rest of the line is scanned once, never
+        // matched with a repeated group, so an odd or long line cannot make the match slow.
+        let tail = #"([0-9]+)% used((?: (?:·|-) .*)?)$"#
         for rawLine in prose.split(whereSeparator: \Character.isNewline) {
             let line = String(rawLine)
-            if let match = captures(in: line,
-                                    pattern: #"^Current session: ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+            if let match = captures(in: line, pattern: #"^Current session: "# + tail),
                let percent = Double(match[0]) {
-                session = makeBar(percent: percent, resetText: match[1], now: now)
+                session = makeBar(percent: percent, resetText: resetText(after: match[1]), now: now)
                 continue
             }
-            if let match = captures(in: line,
-                                    pattern: #"^Current week \(all models\): ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+            if let match = captures(in: line, pattern: #"^Current week \(all models\): "# + tail),
                let percent = Double(match[0]) {
-                weeklyAll = makeBar(percent: percent, resetText: match[1], now: now)
+                weeklyAll = makeBar(percent: percent, resetText: resetText(after: match[1]), now: now)
                 continue
             }
-            if let match = captures(in: line,
-                                    pattern: #"^Current week \((.+)\): ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+            if let match = captures(in: line, pattern: #"^Current week \((.+)\): "# + tail),
                !match[0].isEmpty,
                let percent = Double(match[1]) {
                 weeklyScoped.append(ScopedLimit(
                     name: match[0],
-                    bar: makeBar(percent: percent, resetText: match[2], now: now)
+                    bar: makeBar(percent: percent, resetText: resetText(after: match[2]), now: now)
                 ))
             }
         }
@@ -135,6 +136,13 @@ public enum UsageParser {
         }
     }
 
+    /// The text after the first " · resets " or " - resets " in the rest of a bar line; "" when there is none.
+    private static func resetText(after rest: String) -> String {
+        let found = [" · resets ", " - resets "].compactMap { rest.range(of: $0) }
+        guard let first = found.min(by: { $0.lowerBound < $1.lowerBound }) else { return "" }
+        return String(rest[first.upperBound...])
+    }
+
     private static func makeBar(percent: Double, resetText: String, now: Date) -> LimitBar {
         LimitBar(percent: percent,
                  resetsAt: parseResetDate(resetText, now: now),
@@ -143,8 +151,29 @@ public enum UsageParser {
 
     /// Claude omits the year from reset labels. Interpret the label in its named IANA timezone,
     /// then roll it forward one year when the current-year date is clearly across a year boundary.
+    /// Forms seen: "Aug 10 at 9:00am (Zone)", "Dec 18, 7am (Zone)" (read as the "at" form) and, for a
+    /// reset later today, a time alone, "8pm (Zone)" (its next occurrence after `now`).
     static func parseResetDate(_ value: String, now: Date) -> Date? {
-        guard let match = captures(in: value,
+        if let match = captures(in: value, pattern: #"^([0-9]{1,2})(?::([0-9]{2}))?([aApP])[mM] \(([^()]+)\)$"#),
+           let timeZone = TimeZone(identifier: match[3]),
+           let hour12 = Int(match[0]), (1...12).contains(hour12) {
+            let minute = match[1].isEmpty ? 0 : (Int(match[1]) ?? -1)
+            guard (0...59).contains(minute) else { return nil }
+            let hour = hour12 % 12 + (match[2].lowercased() == "p" ? 12 : 0)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            // The next instant after `now` with that wall time in the zone. On the night the clocks go back the
+            // hour repeats, so take the earlier of the two candidates still ahead; on the night they go forward a
+            // wall time that does not exist is skipped to its next real day (.strict), never moved to 3am.
+            let wanted = DateComponents(hour: hour, minute: minute, second: 0)
+            return [Calendar.RepeatedTimePolicy.first, .last].compactMap {
+                calendar.nextDate(after: now, matching: wanted, matchingPolicy: .strict,
+                                  repeatedTimePolicy: $0, direction: .forward)
+            }.filter { $0 > now }.min()
+        }
+        let atForm = value.replacingOccurrences(of: #"^([A-Za-z]{3} [0-9]{1,2}), "#, with: "$1 at ",
+                                                options: .regularExpression)
+        guard let match = captures(in: atForm,
                                    pattern: #"^([A-Za-z]{3} [0-9]{1,2} at [0-9]{1,2}(?::[0-9]{2})?[aApP][mM]) \(([^()]+)\)$"#),
               let timeZone = TimeZone(identifier: match[1]) else { return nil }
 

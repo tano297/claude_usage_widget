@@ -121,6 +121,45 @@ eq(multiple.weeklyScoped?.count, 2, "several scoped lines retained")
 eq(multiple.weeklyScoped?.first { $0.name == "Fable" }?.bar.severity, .critical, "90% is critical")
 eq(multiple.weeklyScoped?.first { $0.name == "Opus" }?.bar.percent, 100, "Opus 100%")
 
+print("extra parts before the reset (\"· day 1 of 7\", seen 2026-12-11):")
+let dayOfWeek = try! parse("day_of_week")
+eq(dayOfWeek.weeklyAll?.percent, 13, "all-models week kept when a \"· day N of 7\" part comes before the reset")
+// Aug 10 7am in Denver (MDT, UTC-6). Exact instants: DateComponents equality also compares isLeapMonth.
+eq(dayOfWeek.weeklyAll?.resetsAt, parseISODate("2026-08-10T13:00:00Z")!, "comma form \"Aug 10, 7am\" reset parses (Denver)")
+eq(dayOfWeek.weeklyScoped?.first?.bar.resetsAt, parseISODate("2026-08-10T13:00:00Z")!, "Fable reset parses the same")
+func oneLine(_ text: String, at date: Date = now) -> UsageSnapshot? {
+    let payload: [[String: Any]] = [["type": "result", "subtype": "success", "is_error": false, "result": text]]
+    let json = try! JSONSerialization.data(withJSONObject: payload)
+    return try? UsageParser.parse(json, planLabel: "Max", now: date, fetchedAt: date)
+}
+check(dayOfWeek.session == nil, "no session line in the new wording")
+let ascii = oneLine("Current week (all models): 5% used - day 3 of 7 - resets Aug 10 at 9:00am (America/Denver)")
+eq(ascii?.weeklyAll?.percent, 5, "ASCII \" - \" parts before the reset")
+eq(ascii?.weeklyAll?.resetsAt.map { denver.component(.hour, from: $0) }, 9, "ASCII form reset hour")
+let noReset = oneLine("Current week (all models): 5% used · day 3 of 7")
+check(noReset?.weeklyAll?.percent == 5 && noReset?.weeklyAll?.resetsAt == nil, "extra part with no reset keeps the bar")
+// now is 2026-08-07 12:00 in Denver (MDT, UTC-6).
+eq(oneLine("Current session: 30% used · resets 8pm (America/Denver)")?.session?.resetsAt,
+   parseISODate("2026-08-08T02:00:00Z")!, "a time alone later today: today 8pm Denver")
+eq(oneLine("Current session: 30% used · resets 11am (America/Denver)")?.session?.resetsAt,
+   parseISODate("2026-08-08T17:00:00Z")!, "a time alone already past: tomorrow 11am Denver")
+// 2026-11-01: Denver's 1:30am happens twice (07:30Z MDT, 08:30Z MST). At 07:45Z the next one is 08:30Z.
+eq(oneLine("Current session: 30% used · resets 1:30am (America/Denver)", at: parseISODate("2026-11-01T07:45:00Z")!)?
+       .session?.resetsAt, parseISODate("2026-11-01T08:30:00Z")!, "the repeated hour when clocks go back")
+// 2026-03-08: Denver skips 2:00-2:59am. At 08:45Z (1:45am MST) the next real 2:30am is the next day, 08:30Z (MDT).
+eq(oneLine("Current session: 30% used · resets 2:30am (America/Denver)", at: parseISODate("2026-03-08T08:45:00Z")!)?
+       .session?.resetsAt, parseISODate("2026-03-09T08:30:00Z")!, "a wall time the clocks skip: its next real day")
+// The round 1 pattern found no bar here (a " ·" it could not cross after ASCII parts); one pass keeps it.
+eq(oneLine("Current week (all models): 5% used" + String(repeating: " - x", count: 12) + " ·")?.weeklyAll?.percent, 5,
+   "ASCII parts then a lone \"·\" keep the bar")
+let long = oneLine("Current week (all models): 5% used" + String(repeating: " - x", count: 4000) + " -")
+eq(long?.weeklyAll?.percent, 5, "a long odd line parses (one pass)")
+check(long?.weeklyAll?.resetsAt == nil, "and has no reset")
+check(oneLine("Current week (all models): 5% usedx") == nil, "text glued to \"used\" is not a bar")
+eq(dayOfWeek.weeklyScoped?.count, 1, "the Fable week is still a scoped line")
+eq(dayOfWeek.weeklyScoped?.first?.name, "Fable", "scoped name is Fable, not the all-models line")
+eq(dayOfWeek.weeklyScoped?.first?.bar.percent, 7, "Fable 7%")
+
 print("optional/malformed reset handling:")
 let missing = try! parse("missing_resets")
 check(missing.session?.resetsAt == nil && missing.weeklyAll?.resetsAt == nil,
