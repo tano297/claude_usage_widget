@@ -82,22 +82,25 @@ public enum UsageParser {
         var weeklyAll: LimitBar?
         var weeklyScoped: [ScopedLimit] = []
 
+        // "N% used", then any " · …" parts Claude adds (seen 2026-12-11: "· day 1 of 7" on the
+        // all-models week), then an optional " · resets …". A new part must never drop a bar.
+        let tail = #"([0-9]+)% used(?: (?:·|-) (?!resets )[^·]+?)*(?: (?:·|-) resets (.+))?$"#
         for rawLine in prose.split(whereSeparator: \Character.isNewline) {
             let line = String(rawLine)
             if let match = captures(in: line,
-                                    pattern: #"^Current session: ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+                                    pattern: #"^Current session: "# + tail),
                let percent = Double(match[0]) {
                 session = makeBar(percent: percent, resetText: match[1], now: now)
                 continue
             }
             if let match = captures(in: line,
-                                    pattern: #"^Current week \(all models\): ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+                                    pattern: #"^Current week \(all models\): "# + tail),
                let percent = Double(match[0]) {
                 weeklyAll = makeBar(percent: percent, resetText: match[1], now: now)
                 continue
             }
             if let match = captures(in: line,
-                                    pattern: #"^Current week \((.+)\): ([0-9]+)% used(?: (?:·|-) resets (.+))?$"#),
+                                    pattern: #"^Current week \((.+)\): "# + tail),
                !match[0].isEmpty,
                let percent = Double(match[1]) {
                 weeklyScoped.append(ScopedLimit(

@@ -121,6 +121,14 @@ eq(multiple.weeklyScoped?.count, 2, "several scoped lines retained")
 eq(multiple.weeklyScoped?.first { $0.name == "Fable" }?.bar.severity, .critical, "90% is critical")
 eq(multiple.weeklyScoped?.first { $0.name == "Opus" }?.bar.percent, 100, "Opus 100%")
 
+print("extra parts before the reset (\"· day 1 of 7\", seen 2026-12-11):")
+let dayOfWeek = try! parse("day_of_week")
+eq(dayOfWeek.weeklyAll?.percent, 13, "all-models week kept when a \"· day N of 7\" part comes before the reset")
+check(dayOfWeek.weeklyAll?.resetsAt != nil, "its reset still parses")
+eq(dayOfWeek.weeklyScoped?.count, 1, "the Fable week is still a scoped line")
+eq(dayOfWeek.weeklyScoped?.first?.name, "Fable", "scoped name is Fable, not the all-models line")
+eq(dayOfWeek.weeklyScoped?.first?.bar.percent, 7, "Fable 7%")
+
 print("optional/malformed reset handling:")
 let missing = try! parse("missing_resets")
 check(missing.session?.resetsAt == nil && missing.weeklyAll?.resetsAt == nil,
