@@ -124,12 +124,12 @@ eq(multiple.weeklyScoped?.first { $0.name == "Opus" }?.bar.percent, 100, "Opus 1
 print("extra parts before the reset (\"· day 1 of 7\", seen 2026-12-11):")
 let dayOfWeek = try! parse("day_of_week")
 eq(dayOfWeek.weeklyAll?.percent, 13, "all-models week kept when a \"· day N of 7\" part comes before the reset")
-eq(dayOfWeek.weeklyAll?.resetsAt.map { denver.dateComponents([.month, .day, .hour, .minute], from: $0) },
-   DateComponents(month: 8, day: 10, hour: 7, minute: 0), "comma form \"Aug 10, 7am\" reset parses (Denver)")
-eq(dayOfWeek.weeklyScoped?.first?.bar.resetsAt, dayOfWeek.weeklyAll?.resetsAt, "Fable reset parses the same")
+// Aug 10 7am in Denver (MDT, UTC-6). Exact instants: DateComponents equality also compares isLeapMonth.
+eq(dayOfWeek.weeklyAll?.resetsAt, parseISODate("2026-08-10T13:00:00Z")!, "comma form \"Aug 10, 7am\" reset parses (Denver)")
+eq(dayOfWeek.weeklyScoped?.first?.bar.resetsAt, parseISODate("2026-08-10T13:00:00Z")!, "Fable reset parses the same")
 func oneLine(_ text: String, at date: Date = now) -> UsageSnapshot? {
-    let json = try! JSONSerialization.data(withJSONObject: [["type": "result", "subtype": "success",
-                                                             "is_error": false, "result": text]])
+    let payload: [[String: Any]] = [["type": "result", "subtype": "success", "is_error": false, "result": text]]
+    let json = try! JSONSerialization.data(withJSONObject: payload)
     return try? UsageParser.parse(json, planLabel: "Max", now: date, fetchedAt: date)
 }
 check(dayOfWeek.session == nil, "no session line in the new wording")
