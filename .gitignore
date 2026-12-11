@@ -16,3 +16,4 @@ ClaudeUsageWidget/Info.plist
 ClaudeUsageWidget/ClaudeUsageWidget.entitlements
 
 .DS_Store
+.dev-cache/
