@@ -72,7 +72,7 @@ e-mails** (in logs, commit messages, PR text or your replies; the app's own UI m
    README fallback for Andres to run himself: `security delete-generic-password -s com.claudeusage.app.roster`, repeated
    until it says the item could not be found. You never run that command, and you never open Keychain Access.
 7. **Ask Andres two things before you remove them** (he is there; record his words):
-   - the credits row, which reads Claude Code's own Keychain login (point 6 of Facts). The recommendation is to remove
+   - the credits row, which reads Claude Code's own Keychain login (see the credits fact above). The recommendation is to remove
      it too: it is the same kind of risk, and a token cannot read credits.
    - the `/usage` path for the Mac's own login. "Completely" (d.640) means removing it, which also removes "Weekly ·
      Fable". The alternative keeps `claude -p /usage` only for the Fable line of the Mac's own login. The recommendation
